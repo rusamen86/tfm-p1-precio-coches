@@ -6,33 +6,89 @@ Para verlo de un vistazo hay dos presentaciones en PDF: [la de los datos](docs/p
 
 ## Índice
 
-1. [En pocas palabras](#en-pocas-palabras)
-2. [Por qué este proyecto](#por-qué-este-proyecto)
-3. [El encargo](#el-encargo)
-4. [Los datos](#los-datos)
-5. [Lo que más me costó: limpiar los datos](#lo-que-más-me-costó-limpiar-los-datos)
-6. [Lo que vi al explorar](#lo-que-vi-al-explorar)
-7. [Los modelos](#los-modelos)
-8. [Qué dice el modelo](#qué-dice-el-modelo)
-9. [La app](#la-app)
-10. [Lo que no hace bien](#lo-que-no-hace-bien)
-11. [Cómo ejecutarlo](#cómo-ejecutarlo)
-12. [Cómo he usado la IA](#cómo-he-usado-la-ia)
-13. [Para qué sirve y qué cambiaría](#para-qué-sirve-y-qué-cambiaría)
+1. [Cómo ejecutarlo](#cómo-ejecutarlo)
+2. [Introducción](#introducción)
+3. [Elección del proyecto](#elección-del-proyecto)
+4. [La idea de negocio](#la-idea-de-negocio)
+5. [Los datos](#los-datos)
+6. [Principales problemas encontrados](#principales-problemas-encontrados)
+7. [Análisis exploratorio de datos](#análisis-exploratorio-de-datos)
+8. [Los modelos](#los-modelos)
+9. [Explicabilidad del modelo e hipótesis](#explicabilidad-del-modelo-e-hipótesis)
+10. [Respuestas](#respuestas)
+11. [La aplicación](#la-aplicación)
+12. [Limitaciones](#limitaciones)
+13. [Cómo he usado la IA](#cómo-he-usado-la-ia)
+14. [Ideas de mejora](#ideas-de-mejora)
 
-## En pocas palabras
+## Cómo ejecutarlo
 
-Cuando alguien entra en un concesionario a vender su coche, el comercial tiene que darle una cifra en ese mismo momento, y no es fácil acertar. Si se pasa, la empresa paga de más y pierde dinero al revenderlo. Si se queda corto, el cliente se va con su coche a otra parte. Este proyecto es un tasador que da esa primera cifra a partir de los datos del coche, siempre con el mismo criterio y explicando de dónde sale.
+Está hecho con Python 3.14.
+
+```
+git clone https://github.com/rusamen86/tfm-p1-precio-coches.git
+cd tfm-p1-precio-coches
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Los cuadernos de notebooks/ se ejecutan en orden, cada uno de principio a fin. Cada uno hace solo su fase: lee lo que deja el anterior y guarda lo que necesita el siguiente.
+
+```mermaid
+flowchart TD
+    A[data/raw/coches_segunda_mano.csv] --> B[01_eda: explora y anota decisiones]
+    B --> C[02_limpieza: cortes, columnas y potencia]
+    C --> D[data/processed/coches_limpio.csv]
+    D --> E[02b_preguntas_eda: preguntas 1 a 7]
+    D --> F[03_preprocesado: codificación y train/test]
+    F --> G[04_modelado: regresión lineal, Random Forest y XGBoost]
+    G --> H[05_evaluacion: comparación y elección]
+    H --> I[06_explicabilidad_negocio: SHAP, hipótesis y margen]
+    G --> J[app/dashboard.py: el tasador]
+    D --> J
+```
+
+El cuaderno 04 guarda los modelos entrenados en models/ con joblib, y el 05 y el 06 los cargan de ahí sin volver a entrenar. En el 06, el cálculo de SHAP tarda un par de minutos.
+
+La app se arranca así y se abre en el navegador:
+
+```
+streamlit run app/dashboard.py
+```
+
+Esto es lo que hay en el repositorio:
+
+```
+tfm-p1-precio-coches/
+├── app/              # el tasador en Streamlit y su guía
+├── data/
+│   ├── raw/          # el CSV original, sin tocar
+│   └── processed/    # datos limpios (solo se sube coches_limpio.csv)
+├── docs/             # las dos presentaciones en PDF
+├── models/           # modelos entrenados (solo se sube la copia comprimida para la app)
+├── notebooks/        # un cuaderno por fase
+├── outputs/          # tablas de métricas y figuras
+├── DECISIONES.md     # diario de decisiones, con fecha, motivo y cifra
+├── requirements.txt
+└── README.md
+```
+
+Trabajo en la rama develop y paso a main solo lo terminado y revisado.
+
+## Introducción
+
+Cuando alguien entra en el concesionario Seat a vender su coche, el comercial tiene que darle una cifra en ese mismo momento, y no es fácil acertar. Si se pasa, la empresa paga de más y pierde dinero al revenderlo. Si se queda corto, el cliente se va con su coche a otra parte. Este proyecto es un tasador que da esa primera cifra a partir de los datos del coche, siempre con el mismo criterio y explicando de dónde sale, de forma que los comerciales tienen argumentos para defender el precio delante del cliente.
+
+Además, la herramienta se podría integrar en la web del concesionario para que los clientes obtengan una valoración previa de su coche antes de venir. Así se evitarían muchas llamadas y visitas, y los comerciales podrían dedicar su tiempo a quien ya llega con una idea de lo que puede conseguir por su vehículo.
 
 Está pensado para negocios que compran coches a particulares para revenderlos, como la sección de ocasión de un concesionario o una compraventa. Pero también le puede servir a quien quiera montar algo parecido con sus propios datos, porque todo el recorrido, desde el CSV en bruto hasta la app, está en los cuadernos y se puede seguir paso a paso.
 
-Para probarlo no hace falta instalar nada, basta con abrir [la app](https://tasador-coches-ocasion.streamlit.app/) en el navegador. Se rellenan los datos del coche (marca, modelo, antigüedad, kilómetros, potencia, combustible, cambio y algunos más), se elige el margen que se quiere ganar y lo que va a costar prepararlo para la venta, y en unos segundos devuelve el precio al que se podría vender, la oferta que habría que hacer y un gráfico que explica qué características lo suben o lo bajan. Con eso el comercial puede justificar la oferta delante del cliente. Si el coche tiene más de 12 años o sale por debajo de 5.000 €, la app avisa de que conviene que lo mire una persona, porque ahí es donde más se equivoca.
+Para probarlo no hace falta instalar nada, basta con abrir [la app](https://tasador-coches-ocasion.streamlit.app/) en el navegador. Se rellenan los datos del coche (marca, modelo, antigüedad, kilómetros, potencia, combustible, cambio y algunos más), se elige el margen que se quiere ganar y lo que va a costar prepararlo para la venta, y en unos segundos devuelve el precio al que se podría vender, la oferta que habría que hacer y un gráfico que explica qué características lo suben o lo bajan. Si el coche tiene más de 12 años o sale por debajo de 5.000 €, la app avisa de que conviene que lo mire una persona, porque ahí es donde más se equivoca.
 
-En los 8.123 coches de prueba falla de media por 1.816 €, un 12,6 %, y en la franja de 10.000 a 40.000 €, que es donde se mueve la mayoría de las compras, el error baja al 9-10 %. Lo que más me interesaba, de todos modos, era poder decirle a la empresa qué margen necesita: con un 15 % no se pierde dinero en el 88,3 % de los coches, y para llegar al 90 % hay que subir al 16,5 %.
+Eso sí, hay que tomarlo por lo que es. El modelo aprendió con 40.614 anuncios de enero de 2021, que son precios de anuncio y no de venta, y el mercado ha cambiado mucho desde entonces. Hoy sirve para enseñar el método, y para usarlo de verdad habría que reentrenarlo con datos actuales. Y como no sabe nada del estado del coche, tampoco sustituye a la revisión de una persona. Lo cuento con más detalle en [Limitaciones](#limitaciones).
 
-Eso sí, hay que tomarlo por lo que es. El modelo aprendió con 40.614 anuncios de enero de 2021, que son precios de anuncio y no de venta, y el mercado ha cambiado mucho desde entonces. Hoy sirve para enseñar el método, y para usarlo de verdad habría que reentrenarlo con datos actuales. Además, como no sabe nada del estado del coche, no sustituye a la revisión de una persona. Lo cuento con más detalle en [Lo que no hace bien](#lo-que-no-hace-bien).
-
-## Por qué este proyecto
+## Elección del proyecto
 
 Me dedico al sector de la automoción: trabajo en un taller. Desde que empecé el máster, mi idea era aplicar el TFM a lo que hago cada día, que es la gestión de recambios. La marca tiene un sistema automático de reaprovisionamiento que decide qué piezas pedir según su coste y sus ventas, y yo quería evaluarlo: comprobar si funciona tan bien como parece o si, como sospecho, tira más a beneficio de la marca que del taller.
 
@@ -40,9 +96,9 @@ Al ir a sacar los datos me topé con la realidad. Están cautivos en el sistema 
 
 Descartado eso, encontré un conjunto de anuncios de coches de segunda mano. Sigue siendo el mundo que conozco, me daba curiosidad poder hacerle preguntas y los datos eran apropiados, así que me quedé con él.
 
-## El encargo
+## La idea de negocio
 
-Lo he planteado como un encargo dentro de una empresa. La empresa es un concesionario Seat inventado para el proyecto, con su sección de vehículos de ocasión. Esa sección compra coches a particulares para revenderlos, y pide una guía de tasación: una estimación del precio al que podrá vender cada coche, para decidir cuánto ofrecer por él.
+Lo he planteado como un encargo dentro de una empresa. La empresa es un concesionario Seat con su sección de vehículos de ocasión. Esa sección compra coches a particulares para revenderlos, y pide una guía de tasación: una estimación del precio al que podrá vender cada coche, para decidir cuánto ofrecer por él.
 
 ```
 oferta = precio estimado × (1 − margen) − costes de preparación
@@ -90,7 +146,7 @@ Hay dos cosas que conviene tener presentes desde el principio. Son precios de an
 
 El CSV está en el repositorio, en data/raw/coches_segunda_mano.csv, y no se modifica en ningún momento.
 
-## Lo que más me costó: limpiar los datos
+## Principales problemas encontrados
 
 Lo más difícil llegó nada más empezar. Había datos que seguramente eran importantes para el precio y que faltaban en muchos anuncios, y tuve que darle vueltas a cómo completarlos de la forma más cercana posible a la realidad. Aquí la IA me ayudó bastante a valorar opciones.
 
@@ -106,7 +162,7 @@ El color también me costó decidirlo. Estaba escrito de miles de formas distint
 
 De los 50.000 anuncios quedan 40.614: 9.199 fuera por los cortes, 60 por no tener potencia ni gemelos y 127 por pequeños huecos en combustible, cambio o provincia. A partir de ahí, la preparación fue más sencilla.
 
-## Lo que vi al explorar
+## Análisis exploratorio de datos
 
 El precio tiene una cola larga hacia los coches caros. Con el logaritmo la distribución se parece mucho más a una campana (la asimetría pasa de 2,1 a −0,4), y esa es la razón de que el modelo prediga el logaritmo del precio y no el precio.
 
@@ -165,7 +221,7 @@ Los dos fallan en los mismos sitios. El error del Random Forest es del 29,4 % en
 
 ![Error porcentual medio por antigüedad](outputs/figures/17_error_por_edad.png)
 
-## Qué dice el modelo
+## Explicabilidad del modelo e hipótesis
 
 Para saber qué pesa en el precio y en qué sentido usé SHAP sobre una muestra de 500 coches de prueba (cuaderno 06). Manda la antigüedad, y después el modelo del coche, la potencia y los kilómetros. El cambio automático suma alrededor de un 10 %. El vendedor, el combustible, las puertas y la marca pesan muy poco una vez que el modelo ya sabe todo lo anterior.
 
@@ -195,7 +251,63 @@ Quedaban las preguntas del margen. Considero que no se pierde dinero en un coche
 
 Con el 15 % de margen no se pierde dinero en el 88,3 % de los coches. Para llegar al 90 % hace falta un 16,5 %, y con ese margen la oferta mediana es el 83,4 % del precio real del coche. El 10 % restante es el que conviene que revise una persona antes de hacer la oferta.
 
-## La app
+## Respuestas
+
+Estas son, en corto, las respuestas a las trece preguntas del principio. El detalle está en los cuadernos y en los apartados anteriores.
+
+1. **¿Cómo se distribuye el precio y qué valores atípicos hay?**
+
+   Tiene una cola larga hacia los coches caros (asimetría de 2,1), que con el logaritmo casi desaparece (−0,4). Los extremos se apartaron con cortes de negocio: precio entre 1.000 € y 100.000 €, hasta 1.000.000 km y hasta 700 CV.
+
+2. **¿Cuánto se deprecia un coche por cada año de antigüedad?**
+
+   Alrededor de un 12 % del precio cada año (12,1 % de media y 12,3 % de mediana).
+
+3. **¿Cuánto baja el precio por cada 10.000 km?**
+
+   Unos 657 € de mediana, aunque parte de esa bajada es en realidad la edad, porque kilómetros y año van muy unidos (correlación de −0,77).
+
+4. **¿Qué marcas conservan mejor su valor?**
+
+   En el análisis exploratorio, Fiat (63,2 %), Audi (61,9 %) y Volkswagen (60,7 %), y las que peor, Peugeot (47,6 %) y Renault (48,6 %). Con el modelo, comparando los mismos coches con 2 y con 8 años, la que más conserva es Mercedes-Benz (74 %) y la que menos, Peugeot (64 %).
+
+5. **¿Cómo influyen el combustible y el tipo de cambio?**
+
+   En los coches de 2018 a 2020, un eléctrico se anuncia a 28.500 € de mediana, un diésel a 23.890 € y un gasolina a 17.900 €, y un automático a 30.800 € frente a los 17.400 € de un manual. En el modelo el combustible apenas pesa, mientras que el cambio automático suma alrededor de un 10 %.
+
+6. **¿Influye la provincia?**
+
+   Poco. De las 22 provincias con al menos 500 anuncios, 16 quedan entre 13.500 € y 15.900 € de mediana. Lo único que se repite es que en Canarias y Baleares los coches salen más baratos, y por eso el modelo solo guarda si el coche está en las islas.
+
+7. **¿Hay diferencias entre vendedor profesional y particular?**
+
+   Un profesional anuncia a más del doble que un particular (15.999 € frente a 7.800 €), pero porque vende coches más nuevos. En los de 2018 a 2020 la diferencia desaparece (20.900 € frente a 21.000 €).
+
+8. **¿Qué variables influyen más en el precio?**
+
+   La antigüedad, y después el modelo del coche, la potencia y los kilómetros.
+
+9. **¿Qué modelo tasa mejor?**
+
+   El Random Forest y el XGBoost quedan casi empatados en las métricas. Elegí el Random Forest porque pone unos 380.000 € menos en riesgo por sobrevaloración en los coches de prueba, y el XGBoost queda como alternativa por ser más estable.
+
+10. **¿Cuál es el error medio en euros y en porcentaje?**
+
+    Con el Random Forest, 1.816 € y un 12,6 % en los 8.123 coches de prueba. En la franja de 10.000 a 40.000 €, que es el grueso de las compras, baja al 9-10 %.
+
+11. **Con un margen fijo del 15 %, ¿en qué porcentaje de coches no perderíamos dinero?**
+
+    En el 88,3 %, sin contar los costes de preparación.
+
+12. **¿En qué coches falla más el modelo y hace falta que los revise una persona?**
+
+    En los baratos y viejos. El error es del 29,4 % en los coches de menos de 5.000 € y del 23,2 % en los de más de 12 años, que son los que la app manda revisar.
+
+13. **¿Qué margen mínimo hace la oferta segura en el 90 % de los casos sin espantar al cliente?**
+
+    Un 16,5 %. Con ese margen, la oferta mediana es el 83,4 % del precio real del coche.
+
+## La aplicación
 
 Los resultados estaban solo en los cuadernos, y un comercial no va a abrir un cuaderno para tasar un coche. Como ampliación del trabajo inicial hice un pequeño panel interactivo con Streamlit: [tasador-coches-ocasion.streamlit.app](https://tasador-coches-ocasion.streamlit.app/).
 
@@ -207,7 +319,7 @@ La app no vuelve a entrenar nada: carga el Random Forest ya entrenado. El archiv
 
 Para un uso real haría falta algo más: pasar el código de los cuadernos a scripts, servir el modelo con una API dentro de un contenedor Docker y reentrenarlo cada cierto tiempo con anuncios nuevos.
 
-## Lo que no hace bien
+## Limitaciones
 
 Los precios son de anuncio y de enero de 2021. El mercado de segunda mano ha cambiado mucho desde entonces, así que la herramienta sirve como ejemplo de método, no para tasar hoy.
 
@@ -223,68 +335,13 @@ La potencia de 3.725 coches no es un dato real, sino la más frecuente de su mar
 
 Los costes de preparación no entran en la oferta.
 
-## Cómo ejecutarlo
-
-Está hecho con Python 3.14.
-
-```
-git clone https://github.com/rusamen86/tfm-p1-precio-coches.git
-cd tfm-p1-precio-coches
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-```
-
-Los cuadernos de notebooks/ se ejecutan en orden, cada uno de principio a fin. Cada uno hace solo su fase: lee lo que deja el anterior y guarda lo que necesita el siguiente.
-
-```mermaid
-flowchart TD
-    A[data/raw/coches_segunda_mano.csv] --> B[01_eda: explora y anota decisiones]
-    B --> C[02_limpieza: cortes, columnas y potencia]
-    C --> D[data/processed/coches_limpio.csv]
-    D --> E[02b_preguntas_eda: preguntas 1 a 7]
-    D --> F[03_preprocesado: codificación y train/test]
-    F --> G[04_modelado: regresión lineal, Random Forest y XGBoost]
-    G --> H[05_evaluacion: comparación y elección]
-    H --> I[06_explicabilidad_negocio: SHAP, hipótesis y margen]
-    G --> J[app/dashboard.py: el tasador]
-    D --> J
-```
-
-El cuaderno 04 guarda los modelos entrenados en models/ con joblib, y el 05 y el 06 los cargan de ahí sin volver a entrenar. En el 06, el cálculo de SHAP tarda un par de minutos.
-
-La app se arranca así y se abre en el navegador:
-
-```
-streamlit run app/dashboard.py
-```
-
-Esto es lo que hay en el repositorio:
-
-```
-tfm-p1-precio-coches/
-├── app/              # el tasador en Streamlit y su guía
-├── data/
-│   ├── raw/          # el CSV original, sin tocar
-│   └── processed/    # datos limpios (solo se sube coches_limpio.csv)
-├── docs/             # las dos presentaciones en PDF
-├── models/           # modelos entrenados (solo se sube la copia comprimida para la app)
-├── notebooks/        # un cuaderno por fase
-├── outputs/          # tablas de métricas y figuras
-├── DECISIONES.md     # diario de decisiones, con fecha, motivo y cifra
-├── requirements.txt
-└── README.md
-```
-
-Trabajo en la rama develop y paso a main solo lo terminado y revisado.
-
 ## Cómo he usado la IA
 
 He usado la IA sobre todo para la parte técnica. Lo que más ha hecho ha sido escribir código. También me ha ayudado a valorar opciones cuando había que decidir algo, como con la potencia. Pero las decisiones las he tomado yo, y hasta que no tenía las cosas claras y bien explicadas no daba nada por bueno. Esas explicaciones están en los propios cuadernos, y cada decisión, con su fecha y su motivo, en [DECISIONES.md](DECISIONES.md).
 
 La app es la parte donde más se nota. La desarrollé junto con Claude Fable 5.2, con bastante buenos resultados, para llevar el proyecto más allá de lo que pedía el enunciado. Streamlit y joblib no se vieron en el máster; los aprendí para este trabajo.
 
-## Para qué sirve y qué cambiaría
+## Ideas de mejora
 
 A un negocio de compraventa le serviría como orientación para los comerciales a la hora de hacer una oferta, teniendo siempre presentes los límites de la herramienta, y con datos bien actualizados y una base más grande. Seguramente ya tengan herramientas parecidas. A mí lo que me ha gustado es el proceso de desarrollarla, entre comillas, desde cero.
 
