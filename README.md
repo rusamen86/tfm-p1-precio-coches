@@ -4,6 +4,34 @@ Un modelo que estima a qué precio se puede vender un coche de segunda mano en E
 
 Para verlo de un vistazo hay dos presentaciones en PDF: [la de los datos](docs/presentacion_datos.pdf), con lo que salió al limpiarlos y explorarlos, y [la de negocio](docs/presentacion_negocio.pdf), más corta y pensada para el concesionario.
 
+## Índice
+
+1. [En pocas palabras](#en-pocas-palabras)
+2. [Por qué este proyecto](#por-qué-este-proyecto)
+3. [El encargo](#el-encargo)
+4. [Los datos](#los-datos)
+5. [Lo que más me costó: limpiar los datos](#lo-que-más-me-costó-limpiar-los-datos)
+6. [Lo que vi al explorar](#lo-que-vi-al-explorar)
+7. [Los modelos](#los-modelos)
+8. [Qué dice el modelo](#qué-dice-el-modelo)
+9. [La app](#la-app)
+10. [Lo que no hace bien](#lo-que-no-hace-bien)
+11. [Cómo ejecutarlo](#cómo-ejecutarlo)
+12. [Cómo he usado la IA](#cómo-he-usado-la-ia)
+13. [Para qué sirve y qué cambiaría](#para-qué-sirve-y-qué-cambiaría)
+
+## En pocas palabras
+
+Cuando alguien entra en un concesionario a vender su coche, el comercial tiene que darle una cifra en ese mismo momento, y no es fácil acertar. Si se pasa, la empresa paga de más y pierde dinero al revenderlo. Si se queda corto, el cliente se va con su coche a otra parte. Este proyecto es un tasador que da esa primera cifra a partir de los datos del coche, siempre con el mismo criterio y explicando de dónde sale.
+
+Está pensado para negocios que compran coches a particulares para revenderlos, como la sección de ocasión de un concesionario o una compraventa. Pero también le puede servir a quien quiera montar algo parecido con sus propios datos, porque todo el recorrido, desde el CSV en bruto hasta la app, está en los cuadernos y se puede seguir paso a paso.
+
+Para probarlo no hace falta instalar nada, basta con abrir [la app](https://tasador-coches-ocasion.streamlit.app/) en el navegador. Se rellenan los datos del coche (marca, modelo, antigüedad, kilómetros, potencia, combustible, cambio y algunos más), se elige el margen que se quiere ganar y lo que va a costar prepararlo para la venta, y en unos segundos devuelve el precio al que se podría vender, la oferta que habría que hacer y un gráfico que explica qué características lo suben o lo bajan. Con eso el comercial puede justificar la oferta delante del cliente. Si el coche tiene más de 12 años o sale por debajo de 5.000 €, la app avisa de que conviene que lo mire una persona, porque ahí es donde más se equivoca.
+
+En los 8.123 coches de prueba falla de media por 1.816 €, un 12,6 %, y en la franja de 10.000 a 40.000 €, que es donde se mueve la mayoría de las compras, el error baja al 9-10 %. Lo que más me interesaba, de todos modos, era poder decirle a la empresa qué margen necesita: con un 15 % no se pierde dinero en el 88,3 % de los coches, y para llegar al 90 % hay que subir al 16,5 %.
+
+Eso sí, hay que tomarlo por lo que es. El modelo aprendió con 40.614 anuncios de enero de 2021, que son precios de anuncio y no de venta, y el mercado ha cambiado mucho desde entonces. Hoy sirve para enseñar el método, y para usarlo de verdad habría que reentrenarlo con datos actuales. Además, como no sabe nada del estado del coche, no sustituye a la revisión de una persona. Lo cuento con más detalle en [Lo que no hace bien](#lo-que-no-hace-bien).
+
 ## Por qué este proyecto
 
 Me dedico al sector de la automoción: trabajo en un taller. Desde que empecé el máster, mi idea era aplicar el TFM a lo que hago cada día, que es la gestión de recambios. La marca tiene un sistema automático de reaprovisionamiento que decide qué piezas pedir según su coste y sus ventas, y yo quería evaluarlo: comprobar si funciona tan bien como parece o si, como sospecho, tira más a beneficio de la marca que del taller.
